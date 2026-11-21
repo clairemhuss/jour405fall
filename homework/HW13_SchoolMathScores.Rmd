@@ -1,6 +1,6 @@
 ---
 title: "Identifying Schools with Biggest Differences in Math Test Scores, Part 2"
-author: "YOUR NAME"
+author: "Claire Huss"
 ---
 
 ```{r}
@@ -30,7 +30,7 @@ schools |> arrange(desc(`FARMS Pct`)) |> head(10)
 
 Are there any data quality issues like the ones you found in the Pennsylvania data? How does the distribution of FARMS percentages compare between the two counties? Note anything that concerns you or gives you confidence in the data.
 
-ANSWER HERE
+There don't seem to be any glaring issues in the quality of this data compared to Pennsylvania. The other set from PA had far more 100% on FARMS, while there are none in this set. That gives me more confidence in trusting this dataset. 
 
 
 ### Task 2: Create a Scatterplot and Compare (5 points)
@@ -39,7 +39,7 @@ Replace the REPLACE_ME value with the correct variable name to create a scatterp
 
 ```{r}
 schools |>
-  ggplot(aes(x = `REPLACE_ME`, y = `% Met or Exceeded Math Expectations`)) +
+  ggplot(aes(x = `FARMS Pct`, y = `% Met or Exceeded Math Expectations`)) +
   geom_point() +
   geom_smooth(method = "lm", se = FALSE, color = "red") +
   labs(x = "FARMS Percentage", y = "% Met or Exceeded Math Expectations",
@@ -48,7 +48,7 @@ schools |>
 
 Describe what you see. Then compare this scatterplot specifically to the Pennsylvania one: what differences do you notice in the direction, strength, and spread of the relationship? The two counties share a name and are both suburban — what might explain why they look so different?
 
-ANSWER HERE
+This scatterplot seems to represent a dataset with a much clearer correlation than Montgomery County, PA. In this scatterplot, there is a stronger relationship between the percentage of kids on the FARMS program and the percentage of meeting or exceeding expectations in math scores. This actually supports the PA school board's original claim more, but obviously isn't applicable because it's the wrong Montgomery County. Almost makes me think that they were looking at the wrong one...
 
 
 ### Task 3: Linear Regression Model (5 points)
@@ -56,13 +56,17 @@ ANSWER HERE
 Replace the REPLACE_ME value with the correct variable name to run a linear regression model predicting math scores from FARMS percentage.
 
 ```{r}
-model <- lm(`REPLACE_ME` ~ `FARMS Pct`, data = schools)
+model <- lm(`% Met or Exceeded Math Expectations` ~ `FARMS Pct`, data = schools)
 summary(model)
 ```
 
 Report the three key statistics: the p-value, the Adjusted R-squared, and the coefficient for FARMS Pct. Then interpret them together — not separately. What does the combination of these three numbers tell you about the relationship between poverty and math scores in Montgomery County, Md.? Is this model worth using? How does it compare to the Pennsylvania model?
 
-ANSWER HERE
+p-value: < 0.00000000000000022
+Adjusted R-squared:  0.6734 
+Coefficient for FARMS: -0.59511 
+
+The p-value here is much lower than 0.05, which shows that it is in fact worth using because of the statistical significance. The additional values here also show that there is a correlation between math scores and how many students are on a reduced price or free lunch program. This is different from the PA model because we are able to use the original dataset without cleaning it up. 
 
 
 ### Task 4: Identifying Schools with the Biggest Residuals (6 points)
@@ -72,9 +76,9 @@ Replace the REPLACE_ME values with the correct variable names to calculate predi
 ```{r}
 schools <- schools |>
   mutate(
-    predicted = predict(REPLACE_ME),
+    predicted = predict(model),
     residual = `% Met or Exceeded Math Expectations` - predicted,
-    abs_residual = abs(REPLACE_ME)
+    abs_residual = abs(residual)
   ) |>
   arrange(desc(abs_residual))
 
@@ -88,8 +92,9 @@ For each of the two schools, answer:
 - Does anything in that profile help explain why the school is over- or under-performing the model?
 - What would your first reporting question be to the principal of that school?
 
-ANSWER HERE
+The largest negative residual here is from Germantown Elementary with -28.08435041, and the largest positive residual is from Fox Chapel Elementary with 29.99392462. 
 
+Germantown Elementary (20874) is in Germantown, Md. and the per capita income is $50,879, with 8.8% of the population below the poverty line. Fox Chapel Elementary (20876) is also in Germantown, so the same statistics above apply. The difference here is that 56.7% of the students at Fox Chapel are on the FARMS program while 35.9% are at Germantown Elementary. This is confusing to me, and makes me wonder more about the FARMS program and about how students can take advantage of it, because they clearly do better on testing when they have access to food during the day. I would ask both of the principals how students can access the program and what some limitations to accessing them might be. 
 
 ### Task 5: Evaluate the Model and Write the Pitch (7 points)
 
@@ -97,4 +102,4 @@ You've now run this analysis on two counties. Return to the school board member'
 
 Write a short story pitch of 4-6 sentences that addresses all of the following: Does the Maryland data support or contradict the claim? How does it compare to what you found in Pennsylvania? What would you ask the school board member if you called them for comment? And what's the most interesting specific finding from your residuals analysis: which school would you want to visit first, and why?
 
-ANSWER HERE
+The Maryland data backs up the claim, while the PA data does not. I want to know why Maryland had a way more clear and seemingly more accurately reported FARMS numbers than PA did. Why were there so many schools with 100% on FARMS in PA and none in Maryland? Is there that much more poverty in PA than Maryland? Secondly, why did the school board flaunt a faulty dataset in PA, while it doesn't seem like lawmakers or school boards in Md. are eagerly using these sets. I would ask the board how they obtained this data and how PA schools survey and collect this data. I want to visit Fox Chapel Elementary in Maryland the most because it was a success story of kids taking advantage of the program and being set up for success. 
