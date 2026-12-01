@@ -5,11 +5,15 @@ author: "Claire Huss"
 date: "2026-11-10"
 ---
 
-For this assignment, I think I should be using hypothesis testing and a p-value to determine if my central thesis holds up. I think there is a large enough sample size for a p test to be applicable. Additionally, I think that this test would strengthen my point by allowing me to reject a hypothesis. 
+I thought your suggestion to downsize is a good one and will most likely make this data a lot easier to work with. I'm not sure what's happening with my error messages here, and it made it hard to find any tests. Here you can see I'm still going with a t test like in my original project, alongside a tibble with the university's academic calendar. 
 
-I'm wondering if there's also a way to test for the correlation between schools with a heavy Greek life presence and crimes related to drinking. I think that data could be really compelling and would be worth running a test on as well. 
+For that coded section, I used Google to figure out how to set this up and incorporate the academic calendar into the notebook on R. That's also where I got the addition of lubridate next to the tidyverse. 
 
-These are the main tests that I think would apply for my data, but I'm not sure if I'm missing anything. I feel like these relate the most to my central hypothesis, but I'm curious to see if we try any other testing methods in the next few weeks that could also be useful. 
+Next, I decided to try and generate a graph to find any visual correlation between dates and number of thefts on campus. For this code, I drew from our class activities and substituted in my own datasets. 
+
+My last test was the t test to determine a p value and mathematically calculate the correlation. I also drew from our hypothesis testing activity in class for this. 
+
+When I Googled how to get the UMD calendar in this coding block, results told me I had to clean the original dataset first to make all of the column names more uniform and make the code right. Is this why I'm getting errors and unexpected characters in my error messages? If so, how do I clean this dataset to make things easier on the coding end? 
 
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
@@ -17,16 +21,59 @@ knitr::opts_chunk$set(echo = TRUE)
 
 ```{r}
 library(tidyverse)
+library(lubridate)
 ```
-Here are the different datasets for 2025. I have downloaded the zip files for every year from 2020 to 2025, but I wasn't sure exactly how to feed it all in/what we should and shouldn't be including. There's a lot of information to clean through here, and I think that doing a five year look into the numbers could be interesting, but there must be a better/more efficient way to comb through it all. Also, converting all of these from xls files to csv was a pain, but another thing I'm sure there is an easier way to do. Open to suggestions! 
 
 ```{r}
-noncampusarrest_data <- read_csv("https://raw.githubusercontent.com/dwillis/jour405/refs/heads/main/data/oncampus_crime_campus_year.csv")
+UMPD_data <- read_csv("https://raw.githubusercontent.com/dwillis/umpd-logs/refs/heads/master/data/all-police-activity.csv")
+
 ```
 ```{r}
-bigten <- c('University of Maryland-College Park', 'Pennsylvania State University-Main Campus', 'University of Michigan-Ann Arbor', 'University of Illinois Urbana-Champaign', 'Indiana University-Bloomington', 'University of Iowa', 'University of Minnesota-Twin Cities', 'University of Nebraska-Lincoln', 'University of California-Los Angeles', 'University of Southern California', 'University of Washington-Seattle Campus', 'University of Wisconsin-Madison', 'Michigan State University', 'Northwestern University', 'Ohio State University-Main Campus', 'Purdue University-Main Campus', 'Rutgers University-New Brunswick')
+full_calendar <- tibble(
+  date = seq(
+    from = min(UMPD_data$Date Ocurred, na.rm = TRUE),
+    to   = max(UMPD_data$Date Ocurred, na.rm = TRUE),
+    by   = "day"
+  )
+)
+```
+
+
+```{r}
+UMPD_data |>
+  ggplot(aes(x = `date`, y = `number of thefts`)) +
+  geom_point() +
+  geom_smooth(method = "lm", se = FALSE, color = "red") +
+  labs(x = "date", y = "number of thefts",
+       title = "when thefts occurred at UMD")
+
 
 ```
 
-From here, it would be helpful to me to get more guidance on using the last line of code you recommended on my weekly questions. Also, if there is a way to synthesize any of these datasets, that would also be very helpful. Thanks!
+
+```{r}
+summary_stats <- UMPD_data |>
+  summarize(
+    sample_size = n(),
+    sample_mean = mean(number of thefts),
+    sample_sd = sd(number of thefts),
+    standard_error = sample_sd / sqrt(sample_size)
+  )
+
+summary_stats
+```
+
+```{r}
+
+alpha <- 0.05
+
+t_test_result <- t.test(
+  UMPD_data$number of thefts,
+  mu = baseline_mean,
+  alternative = "less"
+)
+
+t_test_result
+
+```
 
