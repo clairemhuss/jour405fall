@@ -5,75 +5,172 @@ author: "Claire Huss"
 date: "2026-11-10"
 ---
 
-I thought your suggestion to downsize is a good one and will most likely make this data a lot easier to work with. I'm not sure what's happening with my error messages here, and it made it hard to find any tests. Here you can see I'm still going with a t test like in my original project, alongside a tibble with the university's academic calendar. 
-
-For that coded section, I used Google to figure out how to set this up and incorporate the academic calendar into the notebook on R. That's also where I got the addition of lubridate next to the tidyverse. 
-
-Next, I decided to try and generate a graph to find any visual correlation between dates and number of thefts on campus. For this code, I drew from our class activities and substituted in my own datasets. 
-
-My last test was the t test to determine a p value and mathematically calculate the correlation. I also drew from our hypothesis testing activity in class for this. 
-
-When I Googled how to get the UMD calendar in this coding block, results told me I had to clean the original dataset first to make all of the column names more uniform and make the code right. Is this why I'm getting errors and unexpected characters in my error messages? If so, how do I clean this dataset to make things easier on the coding end? 
+To begin, I'm running this R setup code. In this project, I'm going to use University of Maryland police data to investigate yearly trends in thefts and how they change when classes are in session. I hypothesize that there has been an uptick in thefts since COVID in 2020, and that they're generally less prevalent in summer months when classes aren't in session, but spike back up in the fall when students get back on campus.  
 
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
 ```
 
+To start my project, I'm loading in the tidyverse like usual, then lubridate to assist with a date-heavy project. I then loaded in janitor for cleaning the data, which I do in the next step. I also loaded knitr for better looking tables. Finally, I loaded dplyr to break down the data year-by-year, as seen further down, too. 
+
 ```{r}
 library(tidyverse)
 library(lubridate)
+library(janitor)
+library(dplyr)
+library(knitr)
 ```
+
+After loading in these packages, I loaded in my first dataset with all the UMPD data from 2015 to 2026. Then, I cleaned up the column titles so that they are easier to work with as I proceed.
 
 ```{r}
 UMPD_data <- read_csv("https://raw.githubusercontent.com/dwillis/umpd-logs/refs/heads/master/data/all-police-activity.csv")
 
-```
-```{r}
-full_calendar <- tibble(
-  date = seq(
-    from = min(UMPD_data$Date Ocurred, na.rm = TRUE),
-    to   = max(UMPD_data$Date Ocurred, na.rm = TRUE),
-    by   = "day"
-  )
-)
+UMPD_data <- clean_names(UMPD_data)
+
 ```
 
+Next, let's look at the descriptive statistics for the UMPD data to get a better understanding of the dataset structure. 
 
 ```{r}
-UMPD_data |>
-  ggplot(aes(x = `date`, y = `number of thefts`)) +
-  geom_point() +
-  geom_smooth(method = "lm", se = FALSE, color = "red") +
-  labs(x = "date", y = "number of thefts",
-       title = "when thefts occurred at UMD")
-
-
+summary(UMPD_data)
 ```
+
+The median occurrence date is October 23, 2020, meaning approximately half of the recorded incidents occurred before this date and half occurred afterward, and the mean occurrence date is November 22, 2020. It's interesting that the earliest date in 1986, considering there's a gap of 13 years between that incident and the next report in 1999. This might point to some errors or difficulty in reporting/UMPD data. Maybe the system was updated in the early 2000s and some records were lost? Regardless, there is far more to work with after the 2020s, likely because of how much easier it got to report crimes through a digital database, but this could also suggest that more crimes were committed after this mark. 
+
+Because I cleaned the dataset earlier on, my column titles don't have spaces and are all lowercase, and I can continue. Now, I'm going to break down the UMPD data into monthly summaries of how many thefts were committed. This will make it easier to work with and visualize in graphs. Additionally, I'm making a classification of these months of the year to classify if they happened during a time class was in session (semester), during the summer months when students generally aren't on campus, or during a "mixed" time of the year where there are classes, but only for a small part of the month. 
 
 
 ```{r}
-summary_stats <- UMPD_data |>
-  summarize(
-    sample_size = n(),
-    sample_mean = mean(number of thefts),
-    sample_sd = sd(number of thefts),
-    standard_error = sample_sd / sqrt(sample_size)
-  )
-
-summary_stats
+monthly_thefts <- UMPD_data |>
+  filter(`crime_type` %in% c("Theft", "Theft from Auto"),
+         `date_occurred` >= as.Date("2015-01-01")) |>
+  mutate(month = floor_date(as.Date(`date_occurred`), "month")) |>
+  count(month, name = "thefts") |>
+  mutate(period = case_when(
+    month(month) %in% c(2, 3, 4, 9, 10, 11) ~ "Semester",
+    month(month) %in% c(6, 7) ~ "Summer",
+    TRUE ~ "Mixed"))
 ```
+
+Now, I have another dataset called monthly_thefts. This allows me to see monthly breakdowns and totals of thefts, month by month since 2015. This dataset also classified each month to fit into the category of semester, summer or mixed. Next, I'm going to create a bar graph to see if any of these three categories has significantly more theft correlated with that timeframe using ggplot. 
+
+
+```{r}
+
+monthly_thefts |>
+ggplot(aes(x = `thefts`, y = `period`)) +
+  geom_bar(stat = "identity", fill = "blue") +
+  labs(title = "When Thefts occurred at UMD",
+       x = "thefts",
+       y = "period") +
+  theme_classic()
+
+```
+
+Like I said in my hypothesis, it looks like there are far fewer thefts during summer months than during the semester. This could also be because there are fewer months in the summer than the semester category, but I still find this interesting as national crime trends often point to summer being among the most active months for crime in general.
+
+I'm going to run a t-test to see how the Mixed period compares to the "regular" semester period to compare the difference between how many thefts occur when classes are in session the entire month versus during months that have significant time off for breaks.  
+
+The null hypothesis here is that there will be no change in thefts and that theft numbers are unchanged based on time of year. The alternative hypothesis is that there is a significant change in thefts based on time of year. 
 
 ```{r}
 
 alpha <- 0.05
 
 t_test_result <- t.test(
-  UMPD_data$number of thefts,
-  mu = baseline_mean,
-  alternative = "less"
-)
-
-t_test_result
+  thefts ~ period, data = filter(monthly_thefts, period != "Mixed"))
 
 ```
+
+What stands out to me right away in these t-test results is how low our p-value is. Since it's far below the 0.05 significance level, there is strong statistical evidence that the difference between the on semester and the mixed period is significant. Additionally, we can reject the null hypothesis that there is no change based on time of year. 
+
+There was a mean difference between these two periods of 17.6, and the 95% confidence interval ranged from 12.8 to 22.4. This further reinforces that there is a difference between the mixed and the full semester categories. 
+
+Now, I'm going to break these findings down in a scatterplot to find month-by-month trends. 
+
+```{r}
+ggplot(monthly_thefts, aes(x = `month`, y = `thefts`)) +
+  geom_line(color = "blue", linewidth = 1) +
+  geom_point() +
+  labs(title = "Changes Over Time", x = "month", y = "thefts"
+  ) +
+  theme_minimal()
+```
+It looks like there is a spike in late 2024 into 2025 of thefts. There seemed to be a lull after COVID, and then it ramped back up. Now, in 2026, it seems to be dropping off dramatically, which is not necessarily out of character for the end of the year. 
+
+Now, let's look at yearly data to see if this corroborates the data above and to look at it zoomed-out. Here, I'm going to make sure the format of the dates makes sense and breakdown each month to join its full year. 
+
+```{r}
+monthly_thefts$month <- as.Date(monthly_thefts$month, format = "%Y-%m-%d")
+monthly_thefts$Year <- year(monthly_thefts$month)
+```
+
+Here, I'm creating a new table that shows yearly thefts and the total count from every year. 
+
+```{r}
+yearly_thefts <- monthly_thefts %>%
+  group_by(Year) %>%
+  summarize(total_thefts = sum(thefts, na.rm = TRUE))
+```
+
+Next, I'm going to create a visual component to see what these trends look like, year-by-year. 
+
+```{r}
+ggplot(yearly_thefts, aes(x = factor(Year), y = total_thefts)) +
+  geom_col(fill = "blue") +
+  labs(
+    title = "Yearly Theft Totals",
+    x = "Year",
+    y = "Total Thefts"
+  ) +
+  theme_minimal()
+```
+
+Looking at this year-by-year breakdown, it looks like 2024 is a really standout year, and that 2020 and 2021 are abnormalities compared to the other years around them. 2018 additionally looks to be very low in comparison. 
+
+I have some idea of what to expect, but let's run a z-score test to see if the years that look like outliers really are. 
+
+```{r}
+yearly_thefts |>
+  mutate(
+    mean_thefts = mean(total_thefts),
+    sd_thefts = sd(total_thefts),
+    z_score = (total_thefts - mean_thefts) / sd_thefts
+  )
+
+```
+
+Looking at these z-scores, I'm trying to find values lower than -2 or greater than 2. 2024 has a z-score of 2.12, which makes it the only unusual year. This supports my earlier analysis that 2024 was a standout year for thefts.
+
+Let's look at z-scores month-by-month, too. 
+
+```{r}
+monthly_thefts |>
+  mutate(
+    mean_thefts = mean(thefts),
+    sd_thefts = sd(thefts),
+    z_score = (thefts - mean_thefts) / sd_thefts
+  )
+
+```
+
+Here, we can see that October 2015, September 2023, March 2024, April 2024, September 2024, October 2024 and November 2025 are all unusually high months based on their z-scores. According to a Diamondback article from 2022, UMD went back to in-person classes after COVID lockdown procedures for the spring 2022 semester. Perhaps these 2023/2024 unusual years are because of things adjusting back to normal and with the influx of more people on-campus? 
+
+
+*STORY PITCH* 
+
+We now have concrete evidence that there is a significant influx in thefts reported to UMPD during the school year, and steep dropoffs when students leave campus for breaks. Now that we have this information, it's important to figure out why some years are so different than others, and particularly what made 2024 so abnormal. 
+
+This might be really difficult to prove, as there's potentially issues with the UMPD reporting system. Even though there's a possibility that this could be explained by more students on campus following COVID procedures halting, it could also be explained by people just being really on top of reporting thefts this year compared to others. 
+
+To try and get to the bottom of this, I would talk to UMPD to inquire about thefts on campus that year. They might just point me back to these datasets, so I would also try and talk to people who were on campus in 2024 (alumni, professors) who might have a better grasp on the culture at the time. Were students less careful that year, or was it just a great year to become a thief? Additionally, what qualified as theft? Was this an increase in laptops getting stolen, or things stolen from apartments, dorms and buildings on campus? 
+
+I'm also interested in speaking with someone in criminology or with experience analyzing how people's behaviors have changed after COVID. Things seem to be settling down now, but is COVID still a factor in analysis of trends in crime in 2026 (soon to be 2027)? 
+
+Honestly, this story could amount to a lot of "we don't know" responses. I think that it's interesting to see these statistics and that there are certainly very significant months (October 2015, September 2023, March 2024, April 2024, September 2024, October 2024 and November 2025) as seen in my z-score test. Perhaps it was an end of the spring semester in 2024/beginning of fall semester kind of deal? Regardless, there is certainly a trend in the data present here. I think it's interesting to look into and to figure out if there is any explanation for so many significant figures in this data. 
+
+
+
+
 
